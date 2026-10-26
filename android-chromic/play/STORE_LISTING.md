@@ -1,4 +1,4 @@
-# Chromic: A World of Stories — Google Play listing (DRAFT)
+# Chromic: A World of Stories — Google Play listing
 
 The Android twin of `ios-chromic/STORE_LISTING.md`. The copy is the same (Dorothy's text, with
 quotes from the Shimmers in the Field press release), fitted to Play's fields. The one Android-only
@@ -9,7 +9,7 @@ line is about the playback notification. `listing.json` holds the text as it wil
 |---|---|
 | Package | `com.brianellissound.chromic` (the Kotlin package stays `com.brianellissound.songitude`) |
 | Version | 1.0 (versionCode 1) |
-| Play Console | not created yet: Play Console → **Create app** (see the steps at the bottom) |
+| Play Console | created; listing + contact details pushed and 1.0 (1) uploaded to closed testing (alpha) as a draft, 2026-10-26 |
 | Push | `python3 ~/Documents/.credentials/google-play/play_publish.py android-chromic/play/listing.json` (dry run; add `--commit`) once the app exists |
 
 ---
@@ -93,34 +93,28 @@ Play won't publish until every item here is answered.
     precedent to match.
   - Encrypted in transit: Yes (HTTPS). Deletion: nothing is stored about listeners; a request by
     email is honored.
-- **Sensitive permissions** (Play asks when the first release is uploaded):
-  - `ACCESS_BACKGROUND_LOCATION`: needs a declaration **and a short video**. Draft justification:
-    > Chromic plays soundwalks, which are music and stories placed at real locations. A walk is heard
-    > with the phone locked and in a pocket, so while a walk is playing the app keeps reading the
-    > listener's location in the background to decide which sounds play as they move. Location is
-    > used only while a walk is actively playing, inside a foreground service with a persistent
-    > notification. It stops when the walk ends, and it never leaves the device.
-  - Foreground service types `location` and `mediaPlayback`: same justification. The video can be
-    the same one: first-run disclosure → system prompt → Start a walk → lock the phone → audio keeps
+- **Sensitive permissions:** Chromic asks for no background location (gone since the 1.0.2 port,
+  as in Songitude), so there is no background-location declaration. Play still asks about the two
+  foreground service types. Answer them as Songitude's accepted form does:
+  - Location → **"Other"** (not "Background location updates"; Geofencing is no longer allowed).
+  - Media playback → **"Media playback"**.
+  - Video: first-run disclosure → system prompt → Start a walk → lock the phone → audio keeps
     playing with the notification showing. It must show **this** app, not Songitude.
 
 ---
 
 ## Before the first release
 
-1. **Maps key (blocks the map today).** The Google Maps key rejects `com.brianellissound.chromic`,
-   so the map is blank in Chromic on Android (confirmed on the emulator, 2026-09-22). In Cloud
-   Console → APIs & Services → Credentials (`?authuser=1`), open the Android key used in
-   `local.properties` and add three entries, all for package `com.brianellissound.chromic`:
+Done 2026-10-26: app created, service account granted, listing + contact details pushed, signed
+1.0 (1) uploaded to **closed testing (alpha) as a draft**.
+
+1. **Maps key.** In Cloud Console → APIs & Services → Credentials (`?authuser=1`), open the Android
+   key used in `local.properties` and make sure it allows package `com.brianellissound.chromic`
+   with all three SHA-1s. The Play one matters most: without it the map is blank for everyone who
+   installs from Play.
    - debug `D2:C9:3E:F9:EA:57:BF:E6:3F:46:86:F8:86:59:85:F6:BB:05:14:1E`
    - upload `3D:45:B4:86:D4:8F:F5:10:C8:E4:42:79:B3:9D:AF:DD:CF:19:C0:A0`
-   - the **Play app-signing** SHA-1. It only exists once the app is created and a build is
-     uploaded (Play Console → Test and release → App integrity). Without it the map is blank for
-     everyone who installs from Play.
-2. Create the app in Play Console (account `/u/1/`, developer `6270347629935601857`): name
-   "Chromic: A World of Stories", App, Free, and accept the declarations.
-3. Grant the publishing service account access to the new app (Users and permissions → the
-   service account → App permissions → add Chromic, with "Manage store presence"). Then run
-   `play_publish.py` as above.
-4. Build a signed release bundle (`./gradlew bundleRelease` with `JAVA_HOME` at JDK 21) and upload
-   it to Internal testing first.
+   - **Play app signing** `E6:08:09:4A:EB:06:82:48:A5:0B:9D:40:3B:53:DF:6C:06:66:5B:90`
+2. Answer every App content item above (Console dashboard → "Set up your app").
+3. Closed testing → testers (an email list), countries, then send the draft 1.0 (1) for review.
+   The 14-day clock needs 12 testers opted in for 14 days in a row.

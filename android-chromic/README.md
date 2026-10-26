@@ -29,7 +29,8 @@ Credentials (`?authuser=1`), add to the Android key's restrictions:
 | Package | SHA-1 | For |
 |---|---|---|
 | `com.brianellissound.chromic` | `D2:C9:3E:F9:EA:57:BF:E6:3F:46:86:F8:86:59:85:F6:BB:05:14:1E` | debug builds |
-| `com.brianellissound.chromic` | `3D:45:B4:86:D4:8F:F5:10:C8:E4:42:79:B3:9D:AF:DD:CF:19:C0:A0` | the upload key (and Play's app-signing key, once Play issues one) |
+| `com.brianellissound.chromic` | `3D:45:B4:86:D4:8F:F5:10:C8:E4:42:79:B3:9D:AF:DD:CF:19:C0:A0` | the upload key |
+| `com.brianellissound.chromic` | `E6:08:09:4A:EB:06:82:48:A5:0B:9D:40:3B:53:DF:6C:06:66:5B:90` | Play app signing (what Play installs are signed with) |
 
 Until then the SDK logs `Authorization failure` and the map is a blank tile.
 
@@ -63,5 +64,4 @@ Everything brand-specific in code goes through `ui/Brand.kt`. Screens: `ui/scree
 (`FirstRun` / `HomeRoot`). Songitude's `WalksBrowserScreen`, `OnboardingScreen`, `SplashOverlay`,
 `ArtistPageScreen` and `SongitudeMark` still compile but are unreachable — keep them in step anyway.
 
-Not yet: a Play Console entry, store listing, or screenshots. About's Instagram / website icons
-wait on URLs (`Brand.INSTAGRAM_URL` / `WEBSITE_URL`).
+Play: see `play/STORE_LISTING.md` for where the listing and closed test stand.
