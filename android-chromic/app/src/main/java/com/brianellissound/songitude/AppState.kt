@@ -470,6 +470,15 @@ class AppState(app: Application) : AndroidViewModel(app) {
         // the download of the new one.
         if (_current.value?.id != walk.id) { engine.stop(); location.stop(); stopSlew() }
 
+        // Already loaded at the published revision: there is nothing to open. Reloading would stop
+        // the walk and forget which dialogue has played, so the next step into one would replay
+        // it. Reached by opening the walk again from its artist page or the walks list, or by
+        // re-scanning its QR code on site — the listener coming back to this walk, not leaving it.
+        if (engine.loadedWalkId == walk.id && downloader.isUpToDate(walk)) {
+            presentIntroCard()
+            return
+        }
+
         // Only reuse the cache when it matches the published revision; otherwise fall through to the
         // downloader, which rewrites map.json and fetches anything missing.
         if (downloader.isUpToDate(walk)) {

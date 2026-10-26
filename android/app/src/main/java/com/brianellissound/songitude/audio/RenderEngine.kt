@@ -95,6 +95,9 @@ class RenderEngine(private val context: Context) {
     private var shapes: List<SoundShape> = emptyList()
     private var offset: CoordinateOffset = CoordinateOffset.NONE
     private var experience: Experience? = null
+    /** The walk [load] last handed the engine — what is actually playing, as opposed to a walk
+     *  whose map is on screen while its audio is still downloading. */
+    val loadedWalkId: String? get() = experience?.id
 
     private val bufferCache = HashMap<String, PcmBuffer>()
     /** Baked seamless-loop buffers, keyed by shape id since crossfade time is per shape. */

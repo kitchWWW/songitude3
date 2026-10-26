@@ -1,24 +1,24 @@
 {
  "version": 1,
- "generatedAt": "2026-10-03T21:54:11.969Z",
+ "generatedAt": "2026-10-17T13:42:14.378Z",
  "walks": [
   {
    "id": "garden-of-memories-7cf9a10a",
    "name": "Shimmers in the Field",
    "creator": "chromic duo",
-   "about": "Shimmers in the Field is an immersive AR soundwalk commissioned by Washington Performing Arts and Tregaron Conservancy, with support from the DC Commission on the Arts and Humanities. Bringing together site-specific stories, music, field recordings, and sound design, the work invites visitors to wander the Conservancy\u2019s trails while discovering a hidden layer of stories and sounds connected to the landscape.\n\nInspired by the ways places become intertwined with the people and memories we carry, Garden of Memories explores how stories can transform a landscape into something deeply personal. A conversation shared on a familiar path, a loved one remembered through a daily walk, a place of comfort or solitude\u2014these moments become part of the landscapes we inhabit. Alongside personal stories are tales drawn from folklore and music inspired by seasons, inviting visitors to reflection and encouraging them to slow down, listen closely, and make space for their own memories and questions. \n\nTake a walk through the Tregaron Conservancy, into a journey through the stories held within a landscape, and the memories it awakens within us.",
+   "about": "Shimmers in the Field is an immersive AR soundwalk commissioned by Washington Performing Arts and Tregaron Conservancy, with support from the DC Commission on the Arts and Humanities. Bringing together site-specific stories, music, field recordings, and sound design, the work invites visitors to wander the Conservancy\u2019s trails while discovering a hidden layer of stories and sounds connected to the landscape.\n\nInspired by the ways places become intertwined with the people and memories we carry, Shimmers in the Field explores how stories can transform a landscape into something deeply personal. A conversation shared on a familiar path, a loved one remembered through a daily walk, a place of comfort or solitude\u2014these moments become part of the landscapes we inhabit. Alongside personal stories are tales drawn from folklore and music inspired by seasons, inviting visitors to reflection and encouraging them to slow down, listen closely, and make space for their own memories and questions. \n\nTake a walk through the Tregaron Conservancy, into a journey through the stories held within a landscape, and the memories it awakens within us.",
    "artistId": "80cda9dee7513416",
    "artUrl": "https://songitude-walks.s3.amazonaws.com/walks/garden-of-memories-7cf9a10a/IMG_4390.jpg",
    "portable": false,
    "center": [
-    38.93195614878003,
-    -77.0599964261055
+    38.93110069049195,
+    -77.0602458715439
    ],
-   "zoom": 18,
-   "shapeCount": 18,
+   "zoom": 17,
+   "shapeCount": 17,
    "owner": "chromic.duo@gmail.com",
-   "updatedAt": "2026-10-03T21:53:14.751Z",
-   "sizeBytes": 139734599,
+   "updatedAt": "2026-10-17T13:41:26.753Z",
+   "sizeBytes": 113024328,
    "base": "https://songitude-walks.s3.amazonaws.com/walks/garden-of-memories-7cf9a10a",
    "mapUrl": "https://songitude-walks.s3.amazonaws.com/walks/garden-of-memories-7cf9a10a/map.json",
    "zipUrl": "https://songitude-walks.s3.amazonaws.com/walks/garden-of-memories-7cf9a10a/bundle.zip"
