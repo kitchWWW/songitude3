@@ -174,12 +174,16 @@ final class AppState: ObservableObject {
         downloadedIds = WalkDownloader.downloadedIds()
     }
 
-    func refreshCatalog() { catalog.refresh(near: location.lastKnownLocation) }
+    func refreshCatalog() {
+        catalog.refresh(near: location.lastKnownLocation) { [weak self] in self?.prefetchFeatured() }
+    }
 
     /// Pull-to-refresh in the walks list: returns only once the fetch has finished.
     @MainActor func refreshCatalogAsync() async {
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            catalog.refresh(near: location.lastKnownLocation) { cont.resume() }
+            catalog.refresh(near: location.lastKnownLocation) { [weak self] in
+                self?.prefetchFeatured(); cont.resume()
+            }
         }
     }
 
@@ -391,6 +395,8 @@ final class AppState: ObservableObject {
         var map: SoundMap?
         /// Start has joined it. Until then it is speculative, and may be superseded.
         var claimed = false
+        /// Started for the featured walk rather than an open page: not superseded by browsing.
+        var kept = false
     }
     private var fetches: [String: WalkFetch] = [:]
     /// What to put back if the walk Start asked for fails to download.
@@ -407,10 +413,23 @@ final class AppState: ObservableObject {
     func prefetch(_ walk: RemoteWalk) {
         guard current?.id != walk.id, fetches[walk.id] == nil,
               !WalkDownloader.isUpToDate(walk) else { return }
-        for (id, f) in fetches where !f.claimed {
+        for (id, f) in fetches where !f.claimed && !f.kept {
             f.cancel.cancel(); fetches[id] = nil
         }
         startFetch(walk)
+    }
+
+    /// Start `Brand.featuredWalkID` downloading with no page open, so the walk almost everyone
+    /// comes for is on disk before they reach it. Run after each catalog refresh, so it fetches the
+    /// published revision (and picks up a republish); a walk already current is left alone.
+    ///
+    /// Cellular included, though it is over 100 MB: most listeners install it at the park, on cell
+    /// data, and every second it has a head start is a second less waiting at Start. Browsing other
+    /// pages doesn't supersede it, and only delete and the resets stop it.
+    private func prefetchFeatured() {
+        guard let walk = catalog.walks.first(where: { $0.id == Brand.featuredWalkID }),
+              current?.id != walk.id, !WalkDownloader.isUpToDate(walk) else { return }
+        startFetch(walk).kept = true
     }
 
     /// The in-flight download for `walk`, started if there isn't one. Main thread only.

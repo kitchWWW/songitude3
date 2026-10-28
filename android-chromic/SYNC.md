@@ -109,6 +109,9 @@ About is no longer where a later open lands.
 - **"Play Outro" reads "Say Goodbye".** Chromic's wording for the end-session button on the map; the
   behavior (exit sequence, 30 s offer) is unchanged. Twin: `ContentView.swift` in `ios-chromic/`.
 
+- **Shimmers in the Field downloads from first launch.** The walk nearly everyone installs the app for starts downloading in the background as soon as a fresh catalog arrives, cellular included (listeners install it at the park), unless it is current or already on disk at the published revision. Browsing other walk pages does not supersede it; delete and the resets still stop it, and Start joins it like any prefetch. `Brand.FEATURED_WALK_ID`, `AppState.prefetchFeatured` (called after each fresh manifest in `refreshCatalog`), `WalkDownloads.keep` (a `kept` download is skipped when a page prefetch supersedes the others). Splash: `res/values-v31/themes.xml` points `windowSplashScreenAnimatedIcon` at `drawable-nodpi/ic_splash.png` (the 1024 iOS icon at 72% of an 864 px canvas), not the launcher icon, whose blurred background layer showed as a ring round the tile. Songitude has no equivalent: it has no featured walk, and its list starts downloads on tap. Twin: `ios-chromic/SYNC.md`.
+- **Soundwalks title beside the cloud** sits 76/48 from the edges instead of 62/62: the cloud chip is wider than the chevron and the title ran into it.
+
 Everything else should be identical. If a diff shows anything beyond the list above, one side has
 work the other is missing. The iOS twin of every decision here is `ios-chromic/SYNC.md`; when a
 brand or flow change lands in one Chromic app, it belongs in the other.

@@ -81,6 +81,9 @@ Expected, permanent differences — do not "fix" these when diffing:
 - **"Play Outro" reads "Say Goodbye".** Chromic's wording for the end-session button on the map; the
   behavior (exit sequence, 30 s offer) is unchanged. Twin: `MapScreen.kt` in `android-chromic/`.
 
+- **Shimmers in the Field downloads from first launch.** The walk nearly everyone installs the app for starts downloading in the background as soon as a fresh catalog arrives, cellular included (listeners install it at the park), unless it is current or already on disk at the published revision. Browsing other walk pages does not supersede it; delete and the resets still stop it, and Start joins it like any prefetch. `Brand.featuredWalkID`, `AppState.prefetchFeatured` (called from both `refreshCatalog` completions), `WalkFetch.kept` (skipped when a page prefetch supersedes the others). Songitude has no equivalent: it has no featured walk, and its list starts downloads on tap. Twin: `android-chromic/SYNC.md`.
+- **Soundwalks title beside the cloud** sits 76/48 from the edges instead of 62/62: the cloud chip is wider than the chevron and the title ran into it.
+
 Everything else should be identical. If a diff shows anything beyond the list above, one side has
 work the other is missing. `WalkIntroCard.swift` and `SongitudeMark.swift` are still compiled but never shown; keep
 them in step anyway.

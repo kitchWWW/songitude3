@@ -15,6 +15,11 @@ enum Brand {
     /// filtered out in `RemoteCatalog.refresh` — the catalog itself is shared with Songitude.
     static let artistID = "80cda9dee7513416"
 
+    /// Shimmers in the Field — what nearly everyone installs the app for. It downloads in the
+    /// background from first launch, cellular included, so it is ready before its page is ever opened; see
+    /// `AppState.prefetchFeatured`. The id predates the walk's rename.
+    static let featuredWalkID = "garden-of-memories-7cf9a10a"
+
     /// Where the About page's link icons go (confirmed by Brian, 2026-09-30). Optional so a
     /// missing one simply hides its icon.
     static let instagramURL: URL? = URL(string: "https://www.instagram.com/chromic_duo/")

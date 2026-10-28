@@ -52,6 +52,11 @@ object Brand {
      *  filtered out in `AppState.refreshCatalog`. */
     const val ARTIST_ID = "80cda9dee7513416"
 
+    /** Shimmers in the Field — what nearly everyone installs the app for. It downloads in the
+     *  background from first launch, cellular included, so it is ready before its page is ever opened; see
+     *  `AppState.prefetchFeatured`. The id predates the walk's rename. */
+    const val FEATURED_WALK_ID = "garden-of-memories-7cf9a10a"
+
     /** Songitude greets a freshly opened walk with an "about" card over the map. Here that lives
      *  on the walk's own page and Start goes straight to the map, so the card never shows. */
     const val SHOWS_INTRO_CARD = false
@@ -232,7 +237,12 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, back: HeaderBack =
         Text(
             title, style = Brand.titleStyle(), textAlign = TextAlign.Center,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 62.dp),
+            // The cloud's chip is wider than the chevron and a full-width title ran into it, so
+            // beside the cloud the title moves right, keeping its width.
+            modifier = Modifier.fillMaxWidth().padding(
+                start = if (back == HeaderBack.About && onBack != null) 76.dp else 62.dp,
+                end = if (back == HeaderBack.About && onBack != null) 48.dp else 62.dp,
+            ),
         )
         if (onBack != null && back == HeaderBack.About) {
             // Same chip as MapScreen's GlassCircleButton (private there), so it matches settings.

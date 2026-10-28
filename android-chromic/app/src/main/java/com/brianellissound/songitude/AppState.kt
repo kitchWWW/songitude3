@@ -288,6 +288,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
                 val mine = ours(list)
                 _walks.value = CatalogService.sorted(mine, location.lastKnownLocation)
                 processPendingWalk()
+                prefetchFeatured(mine)
                 // Artwork revalidates behind the list: whatever is on disk (or in the seed) is
                 // already showing, so a newer picture simply replaces it when it lands.
                 for (w in mine) w.artUrl?.let { url ->
@@ -552,6 +553,27 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val download = downloads.prefetch(walk)
         // Refresh what the lists think is on disk once it lands, even if Start never comes.
         viewModelScope.launch { download.await(); refreshDownloadedIds() }
+    }
+
+    /**
+     * Start [Brand.FEATURED_WALK_ID] downloading with no page open, so the walk almost everyone
+     * comes for is on disk before they reach it. Run on each fresh manifest, so it fetches the
+     * published revision (and picks up a republish); a walk already current is left alone.
+     *
+     * Cellular included, though it is over 100 MB: most listeners install it at the park, on cell
+     * data, and every second it has a head start is a second less waiting at Start. Browsing other
+     * pages doesn't supersede it ([WalkDownloads.keep]).
+     */
+    private fun prefetchFeatured(walks: List<RemoteWalk>) {
+        val walk = walks.firstOrNull { it.id == Brand.FEATURED_WALK_ID } ?: return
+        if (_current.value?.id == walk.id || downloader.isUpToDate(walk)) return
+        android.util.Log.i("ChromicDownload", "featured ${walk.id}: starting background download")
+        val download = downloads.keep(walk)
+        viewModelScope.launch {
+            val r = download.await()
+            android.util.Log.i("ChromicDownload", "featured ${walk.id}: ${if (r.isSuccess) "done" else "stopped: ${r.exceptionOrNull()?.message}"}")
+            refreshDownloadedIds()
+        }
     }
 
     // MARK: - Preparing audio

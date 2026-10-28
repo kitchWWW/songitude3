@@ -182,7 +182,10 @@ struct ScreenHeader: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
-                .padding(.horizontal, 62)   // clear of the chevron on both sides, so it stays centred
+                // Clear of the chevron on both sides, so it stays centred. The cloud's chip is wider
+                // and a full-width title ran into it, so beside the cloud it moves right instead.
+                .padding(.leading, onBack != nil && back == .about ? 76 : 62)
+                .padding(.trailing, onBack != nil && back == .about ? 48 : 62)
                 .frame(maxWidth: .infinity)
             if let onBack {
                 HStack {

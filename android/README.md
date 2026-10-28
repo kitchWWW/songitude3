@@ -23,7 +23,9 @@ MAPS_API_KEY=…
 ```
 
 The Maps key is injected into the manifest as a placeholder, so it never enters the repo. Restrict
-it in Google Cloud Console to package `com.brianellissound.songitude` plus your signing SHA-1.
+it in Google Cloud Console to package `com.brianellissound.songitude` plus your signing SHA-1. The key lives
+in project `project-54e82833-66d2-4f26-882` on brianellissound@gmail.com (number `121902608635`) (`https://console.cloud.google.com/apis/credentials?project=project-54e82833-66d2-4f26-882&authuser=1`),
+not the `songitude` project.
 
 | | |
 |---|---|

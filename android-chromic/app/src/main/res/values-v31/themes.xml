@@ -6,10 +6,12 @@
     </style>
 
     <!-- Android 12+ runs its own splash screen and ignores windowBackground for it, so it gets the
-         wash's centre colour and the launcher icon, then the landing takes over. -->
+         wash's centre colour and the icon, then the landing takes over. Not the launcher icon: its
+         sharp tile stops short of the splash mask, and the blurred background layer showed round
+         it as a ring. ic_splash is the tile alone, sized past the mask on every side. -->
     <style name="Theme.Songitude.Launch" parent="Theme.Songitude">
         <item name="android:windowBackground">@drawable/launch_splash</item>
         <item name="android:windowSplashScreenBackground">@color/launch_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
     </style>
 </resources>

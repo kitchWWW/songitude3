@@ -43,6 +43,8 @@ class WalkDownloads(private val downloader: WalkDownloader) {
         /** Start has joined it. Until then it is speculative, and may be superseded. */
         var claimed = false
             internal set
+        /** Started for the featured walk rather than an open page: not superseded by browsing. */
+        internal var kept = false
 
         suspend fun await(): Result<Experience> = result.await()
     }
@@ -62,9 +64,13 @@ class WalkDownloads(private val downloader: WalkDownloader) {
      * never superseded.
      */
     fun prefetch(walk: RemoteWalk): Download {
-        inFlight.values.filter { !it.claimed && it.walk.id != walk.id }.forEach { stop(it) }
+        inFlight.values.filter { !it.claimed && !it.kept && it.walk.id != walk.id }.forEach { stop(it) }
         return ensure(walk)
     }
+
+    /** Download [walk] with nobody waiting on it, and keep it going while other pages open. Only
+     *  delete and the resets stop it. */
+    fun keep(walk: RemoteWalk): Download = ensure(walk).also { it.kept = true }
 
     /** The download for [walk], joined if it is already running, and marked as the listener's. */
     fun claim(walk: RemoteWalk): Download = ensure(walk).also { it.claimed = true }

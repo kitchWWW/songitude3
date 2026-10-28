@@ -22,17 +22,21 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 upload key is Songitude's; Play allows one upload key across apps, but Chromic can be given its own
 before its first release if that is preferred.
 
-**The Maps key must be extended before the map draws anything.** It is restricted to package +
-signing fingerprint, and the fork is a new package. In Cloud Console → APIs & Services →
-Credentials (`?authuser=1`), add to the Android key's restrictions:
+**Chromic has its own Maps key**, "Chromic Android" (uid `768b1987-29a4-46c2-9611-555295ebdcb9`), created
+2026-10-28 in project `project-54e82833-66d2-4f26-882` on brianellissound@gmail.com
+(`https://console.cloud.google.com/apis/credentials?project=project-54e82833-66d2-4f26-882&authuser=1`) — the same
+project as Songitude's key, which is left untouched. It goes in `local.properties` as `MAPS_API_KEY`. It is restricted to
+Maps SDK for Android and to `com.brianellissound.chromic` with these SHA-1s:
 
-| Package | SHA-1 | For |
-|---|---|---|
-| `com.brianellissound.chromic` | `D2:C9:3E:F9:EA:57:BF:E6:3F:46:86:F8:86:59:85:F6:BB:05:14:1E` | debug builds |
-| `com.brianellissound.chromic` | `3D:45:B4:86:D4:8F:F5:10:C8:E4:42:79:B3:9D:AF:DD:CF:19:C0:A0` | the upload key |
-| `com.brianellissound.chromic` | `E6:08:09:4A:EB:06:82:48:A5:0B:9D:40:3B:53:DF:6C:06:66:5B:90` | Play app signing (what Play installs are signed with) |
+| SHA-1 | For |
+|---|---|
+| `D2:C9:3E:F9:EA:57:BF:E6:3F:46:86:F8:86:59:85:F6:BB:05:14:1E` | debug builds |
+| `3D:45:B4:86:D4:8F:F5:10:C8:E4:42:79:B3:9D:AF:DD:CF:19:C0:A0` | the upload key |
+| `E6:08:09:4A:EB:06:82:48:A5:0B:9D:40:3B:53:DF:6C:06:66:5B:90` | Play app signing |
 
-Until then the SDK logs `Authorization failure` and the map is a blank tile.
+A missing fingerprint shows as a blank map (no tiles, no areas) and `Authorization failure` in logcat; the
+`ChromicMap` tag logs the key the build carries and `map loaded: tiles rendered` once it works. `gcloud` is installed
+and signed in as brianellissound@gmail.com: `gcloud services api-keys describe 768b1987-29a4-46c2-9611-555295ebdcb9`.
 
 ## What differs from `android/`
 
