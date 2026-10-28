@@ -792,7 +792,9 @@
     running = true; syncedStarted = false; userCoord = null; soloOn = false; duckMoved.clear();
     syncedEpoch = 0; syncedShift = 0;
     dialogueQueue = []; dialoguePlaying = null;
-    for (const s of shapes) s._rt = { inside: false, armed: true, source: null, gain: null, dstate: "unplayed" };
+    // A finished dialogue stays finished across pause/resume, as in the apps — only loading a walk
+    // forgets it. Anything that was queued or mid-line when paused was already reset by stop().
+    for (const s of shapes) s._rt = { inside: false, armed: true, source: null, gain: null, dstate: s._rt && s._rt.dstate === "finished" ? "finished" : "unplayed" };
     syncedFiles().forEach(ensureBuffer);   // synced loops load immediately, start when all ready
     startSyncedIfReady();
     if (explore) { if (exPos) updateLocation(exPos); } else startWatch();
@@ -823,7 +825,7 @@
     if (exitVoice) { try { exitVoice.src.stop(); } catch (_) {} exitVoice = null; }
     for (const s of shapes) {
       if (s._rt && s._rt.source) { try { s._rt.source.stop(); } catch (_) {} s._rt.source = null; s._rt.gain = null; }
-      if (s._rt) { s._rt.inside = false; s._rt.armed = true; s._rt.dstate = "unplayed"; }
+      if (s._rt) { s._rt.inside = false; s._rt.armed = true; if (s._rt.dstate !== "finished") s._rt.dstate = "unplayed"; }
     }
     releaseWake(); setMediaPlaying(false); reflectSounding(); renderPlay(); setStatus("Paused.");
   }

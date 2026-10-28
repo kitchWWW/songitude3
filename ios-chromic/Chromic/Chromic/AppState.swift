@@ -348,6 +348,16 @@ final class AppState: ObservableObject {
         // new bundle finishes and setCurrent reloads it.
         if current?.id != walk.id { engine.stop(); location.stop(); stopSlew() }
 
+        // Already loaded at the published revision: there is nothing to open. Reloading would stop
+        // the walk and forget which dialogue has played, so the next step into one would replay
+        // it. Reached by opening the walk again from its artist page, or by re-scanning its QR code
+        // on site, both of which are the listener coming back to this walk rather than leaving it.
+        if engine.loadedWalkId == walk.id, WalkDownloader.isUpToDate(walk) {
+            downloadingWalkId = nil
+            presentIntroCard()
+            return
+        }
+
         // Only reuse the cache when it matches the published revision; otherwise fall through to
         // the downloader, which rewrites map.json and fetches anything missing.
         if WalkDownloader.isUpToDate(walk), let exp = WalkDownloader.cachedExperience(walk.id) {

@@ -28,6 +28,9 @@ final class RenderEngine: ObservableObject {
     private var shapes: [SoundShape] = []
     private var offset: CoordinateOffset = .none
     private var experience: Experience?
+    /// The walk `load` last handed the engine — what is actually playing, as opposed to a walk
+    /// whose map is on screen while its audio is still downloading.
+    var loadedWalkId: String? { experience?.id }
 
     // Audio is decoded off the main thread. loadToken invalidates in-flight decodes when the
     // experience is swapped; lastCoord lets us start loops the moment their clip finishes loading.
@@ -496,13 +499,24 @@ final class RenderEngine: ObservableObject {
         startSyncedLoopsIfReady()
     }
 
+    /// How far ahead of "now" a synced start is aimed. It only has to cover the `play(at:)` calls:
+    /// every player is attached and scheduled before the start time is chosen.
+    private static let syncedLead: TimeInterval = 0.15
+    /// A `play(at:)` issued closer than this to its start time counts as late and is re-aimed.
+    private static let syncedMargin: TimeInterval = 0.01
+    /// How far (ms) a synced player may sit from the others before the alignment check re-aims it.
+    private static let syncedTolerance: Double = 3
+
     private func startSyncedLoopsIfReady() {
         guard isRunning, !syncedStarted else { return }
         let files = syncedFileSet()
         guard !files.isEmpty else { syncedStarted = true; return }
         guard files.allSatisfy({ bufferCache[$0] != nil }) else { return }   // wait for every clip
-        // One common host time → all synced players begin on the exact same sample.
-        let start = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.15))
+        // Attach and schedule every player before choosing the start time. Attaching to a running
+        // engine edits the graph and is slow; done between choosing the time and calling play(at:),
+        // a few clips could use up the whole lead, and a player told to start at a moment that has
+        // already passed starts late — and stays that far out of step for the rest of the walk.
+        var launching: [Voice] = []
         for shape in shapes where shape.mode == .syncedLoop {
             guard let file = shape.audioFile, let buf = bufferCache[file], voices[shape.id] == nil else { continue }
             let voice = Voice(); voice.isLoop = true
@@ -511,12 +525,82 @@ final class RenderEngine: ObservableObject {
             voice.player.scheduleBuffer(buf, at: nil, options: [.loops], completionHandler: nil)
             voice.player.volume = 0                    // silent but running until the listener enters
             voices[shape.id] = voice
-            voice.player.play(at: start)
+            launching.append(voice)
         }
-        syncedEpochHost = start.hostTime
+        // One common host time → all synced players begin on the exact same sample.
+        let epoch = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: Self.syncedLead)
+        syncedEpochHost = epoch
         syncedShift = 0
         syncedStarted = true
+        for voice in launching {
+            if isAhead(of: epoch) { voice.player.play(at: AVAudioTime(hostTime: epoch)) }
+            else { playSynced(voice) }   // the main thread stalled past the start: join at the right offset
+        }
         refreshSounding()
+        scheduleSyncCheck()
+    }
+
+    /// Whether there is still time to hand a player `hostTime` as its start.
+    private func isAhead(of hostTime: UInt64) -> Bool {
+        mach_absolute_time() + AVAudioTime.hostTime(forSeconds: Self.syncedMargin) < hostTime
+    }
+
+    /// (Re)start a synced voice at the point in its clip the launch clock says it should be at.
+    /// Each call aims at its own start time and derives the offset from that time, so voices land in
+    /// step without having to share one — which lets a slow reschedule (a skip copies the rest of the
+    /// clip) simply aim again instead of starting late.
+    private func playSynced(_ voice: Voice) {
+        guard let buf = voice.buffer, let launched = syncedEpochHost else { return }
+        let rate = buf.format.sampleRate
+        let length = AVAudioFramePosition(buf.frameLength)
+        guard length > 0 else { return }
+        for _ in 0..<3 {
+            let when = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: Self.syncedLead)
+            guard when > launched else { return }
+            let elapsed = AVAudioTime.seconds(forHostTime: when - launched) + syncedShift
+            var frame = AVAudioFramePosition((elapsed * rate).rounded()) % length
+            if frame < 0 { frame += length }           // a rewind past the top comes round to the tail
+            rescheduleLoop(voice, buf: buf, from: frame)
+            if isAhead(of: when) { voice.player.play(at: AVAudioTime(hostTime: when)); return }
+        }
+        print("[RenderEngine] synced loop could not be aimed ahead of its start; starting late")
+        voice.player.play()
+    }
+
+    /// A second after a launch or skip, measure where each synced player really is against the
+    /// launch clock. They should agree to the sample; any that slipped are logged and re-aimed.
+    private func scheduleSyncCheck() {
+        let token = loadToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self = self, token == self.loadToken, self.isRunning else { return }
+            self.checkSyncedAlignment()
+        }
+    }
+
+    private func checkSyncedAlignment() {
+        guard let launched = syncedEpochHost else { return }
+        var offsets: [(id: String, voice: Voice, ms: Double)] = []
+        for shape in shapes where shape.mode == .syncedLoop {
+            guard let voice = voices[shape.id], let buf = voice.buffer,
+                  let node = voice.player.lastRenderTime, node.isHostTimeValid, node.hostTime > launched,
+                  let played = voice.player.playerTime(forNodeTime: node), played.sampleTime >= 0 else { continue }
+            let rate = buf.format.sampleRate
+            let length = Double(buf.frameLength)
+            let expected = (AVAudioTime.seconds(forHostTime: node.hostTime - launched) + syncedShift) * rate
+            var diff = (Double(voice.baseFrame + played.sampleTime) - expected).truncatingRemainder(dividingBy: length)
+            if diff > length / 2 { diff -= length } else if diff < -length / 2 { diff += length }
+            offsets.append((shape.id, voice, diff / rate * 1000))
+        }
+        guard offsets.count > 1 else { return }
+        // Judged against the median rather than zero: the render and host clocks can disagree by a
+        // constant that is the same for every player and isn't a sync error.
+        let median = offsets.map(\.ms).sorted()[offsets.count / 2]
+        let spread = offsets.map { abs($0.ms - median) }.max() ?? 0
+        print(String(format: "[RenderEngine] synced check: %d loops, widest %.2f ms from the rest", offsets.count, spread))
+        for o in offsets where abs(o.ms - median) > Self.syncedTolerance {
+            print(String(format: "[RenderEngine] synced loop %@ off by %.1f ms — re-aiming", o.id, o.ms - median))
+            playSynced(o.voice)
+        }
     }
 
     /// Nearest distance (m) from `coord` to any region that uses `file`; 0 if inside one.
@@ -678,15 +762,15 @@ final class RenderEngine: ObservableObject {
         // those timers would only desynchronise them from what is actually playing.
         guard isRunning, !outroActive, delta != 0 else { return }
 
-        // Every synced loop is rescheduled against one common host time a beat in the future, so
-        // they resume in lock-step instead of drifting apart by however long this loop takes.
-        let syncedStart = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.15))
+        // Synced loops take their position from the launch clock, each aimed at its own start time,
+        // so they resume in lock-step however long rescheduling the others takes.
         syncedShift += delta
+        var movedSynced = false
 
         for (id, voice) in voices {
             guard let shape = shapes.first(where: { $0.id == id }) else { continue }
             switch shape.mode {
-            case .syncedLoop:          skipSynced(voice, to: syncedStart)
+            case .syncedLoop:          playSynced(voice); movedSynced = true
             case .loop:                skipLoop(voice, by: delta)
             case .oneshot, .dialogue:  skipOnce(voice, shape: shape, by: delta)
             }
@@ -694,6 +778,7 @@ final class RenderEngine: ObservableObject {
         // The walk's intro is a clip like any other, so it moves with everything else.
         if let voice = introVoice { skipClip(voice, by: delta) }
         refreshSounding()
+        if movedSynced { scheduleSyncCheck() }
     }
 
     /// Frames of its clip this voice has played, across every reschedule.
@@ -737,20 +822,6 @@ final class RenderEngine: ObservableObject {
         guard let t = skipTarget(voice, by: delta, wrap: true) else { return }
         rescheduleLoop(voice, buf: t.buffer, from: t.frame)
         voice.player.play()
-    }
-
-    /// A synced loop takes its new position from the shared launch instant rather than its own
-    /// playhead, so every synced clip lands on the same offset and they stay aligned with each other.
-    private func skipSynced(_ voice: Voice, to when: AVAudioTime) {
-        guard let buf = voice.buffer, let launched = syncedEpochHost, when.hostTime > launched else { return }
-        let rate = buf.format.sampleRate
-        let duration = Double(buf.frameLength) / rate
-        guard duration > 0 else { return }
-        let elapsed = AVAudioTime.seconds(forHostTime: when.hostTime - launched) + syncedShift
-        var position = elapsed.truncatingRemainder(dividingBy: duration)
-        if position < 0 { position += duration }
-        rescheduleLoop(voice, buf: buf, from: AVAudioFramePosition(position * rate))
-        voice.player.play(at: when)
     }
 
     private func skipOnce(_ voice: Voice, shape: SoundShape, by delta: TimeInterval) {
