@@ -22,8 +22,14 @@ struct MapOverlayView: UIViewRepresentable {
     /// Which basemap to draw. MapKit used to follow the system appearance for us; now that we
     /// supply the tiles, the walk's theme has to be handed in.
     let dark: Bool
+    /// Pan onto this once (re-center map over me). Applied when its `seq` is new to this map.
+    var panTo: MapPanRequest? = nil
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator {
+        // A map created after the request (the walk reopened) frames the walk as usual rather
+        // than replaying an old pan.
+        let c = Coordinator(); c.panSeq = panTo?.seq ?? 0; return c
+    }
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -55,6 +61,13 @@ struct MapOverlayView: UIViewRepresentable {
             c.signature = sig
             rebuild(map, context: context)
             map.setRegion(map.regionThatFits(openingRegion()), animated: true)
+        }
+        // After the rebuild: recentering changes the offset too, and the framing above would
+        // otherwise win. Same span, centred on the listener's dot.
+        if let pan = panTo, pan.seq != c.panSeq {
+            c.panSeq = pan.seq
+            let span = map.regionThatFits(openingRegion()).span
+            map.setRegion(map.regionThatFits(MKCoordinateRegion(center: pan.target, span: span)), animated: true)
         }
         c.soundingIDs = soundingIDs
         c.dialogueStates = dialogueStates
@@ -198,6 +211,7 @@ struct MapOverlayView: UIViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var signature = ""
+        var panSeq = 0
         var fuzzy = false
         var dark: Bool?
         var basemap: GrayTileOverlay?

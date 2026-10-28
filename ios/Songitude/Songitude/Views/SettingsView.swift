@@ -115,7 +115,8 @@ struct SettingsView: View {
     private var debugSection: some View {
         Section {
             DisclosureGroup("Advanced") {
-                Button("Re-center map over me") { app.recenterOnMe() }
+                // Closes Settings too: the point is to see the map land on you.
+                Button("Re-center map over me") { app.recenterOnMe(); dismiss() }
                     .disabled(app.location.lastKnownLocation == nil)
                 if app.offset != .none {
                     Button("Clear re-center", role: .destructive) { app.clearRecenter() }

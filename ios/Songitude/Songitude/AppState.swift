@@ -48,6 +48,10 @@ final class AppState: ObservableObject {
     /// Bumped every time a transportable walk is placed, so the map knows to redraw its overlays
     /// even though the walk's id hasn't changed.
     @Published private(set) var placementVersion = 0
+    /// Set by "re-center map over me": the map pans onto the listener once per request, on top
+    /// of the areas moving. Without it the camera stayed framed on the walk's bounds, which only
+    /// roughly contains the listener.
+    @Published private(set) var panRequest: MapPanRequest?
     /// Which walks are on disk. Observable state rather than a filesystem probe inside `body`, so
     /// SwiftUI actually re-renders the row whose download just appeared or was removed.
     @Published private(set) var downloadedIds: Set<String> = []
@@ -556,6 +560,7 @@ final class AppState: ObservableObject {
         offset = newOffset
         engine.setOffset(newOffset)
         primeEngineWithCurrentLocation()
+        panRequest = MapPanRequest(seq: (panRequest?.seq ?? 0) + 1, target: here)
     }
 
     func clearRecenter() {
@@ -563,4 +568,11 @@ final class AppState: ObservableObject {
         engine.setOffset(.none)
         primeEngineWithCurrentLocation()
     }
+}
+
+/// A one-shot "centre the map here". `seq` tells a repeat press of the same spot from a request
+/// the map has already applied.
+struct MapPanRequest {
+    let seq: Int
+    let target: CLLocationCoordinate2D
 }

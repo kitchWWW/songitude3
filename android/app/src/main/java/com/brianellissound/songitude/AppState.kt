@@ -101,6 +101,16 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private val _placementVersion = MutableStateFlow(0)
     val placementVersion: StateFlow<Int> = _placementVersion.asStateFlow()
 
+    /** A one-shot "centre the map here" from re-center map over me. [seq] tells a repeat press of
+     *  the same spot from a request the map has already applied. */
+    data class PanRequest(val seq: Int, val target: LatLngD)
+
+    /** Set by [recenterOnMe] so the camera follows the areas onto the listener; without it the
+     *  map stayed on the walk's authored centre while the areas moved away under it. The map
+     *  clears it with [consumePan] once the pan has run. */
+    private val _panRequest = MutableStateFlow<PanRequest?>(null)
+    val panRequest: StateFlow<PanRequest?> = _panRequest.asStateFlow()
+
     private val _downloadedIds = MutableStateFlow<Set<String>>(emptySet())
     val downloadedIds: StateFlow<Set<String>> = _downloadedIds.asStateFlow()
 
@@ -771,6 +781,12 @@ class AppState(app: Application) : AndroidViewModel(app) {
         _offset.value = newOffset
         engine.setOffset(newOffset)
         primeEngineWithCurrentLocation()
+        _panRequest.value = PanRequest((_panRequest.value?.seq ?: 0) + 1, here)
+    }
+
+    /** The map has panned for [req]. Only that request is cleared: a newer press stays pending. */
+    fun consumePan(req: PanRequest) {
+        if (_panRequest.value == req) _panRequest.value = null
     }
 
     fun clearRecenter() {

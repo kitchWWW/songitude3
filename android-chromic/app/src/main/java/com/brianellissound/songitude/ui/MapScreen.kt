@@ -1,5 +1,7 @@
 package com.brianellissound.songitude.ui
 
+import android.content.pm.PackageManager
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,6 +31,7 @@ import com.brianellissound.songitude.model.CoordinateOffset
 import com.brianellissound.songitude.model.DialogueColors
 import com.brianellissound.songitude.location.SongitudeLocationManager
 import com.brianellissound.songitude.model.LatLngD
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapStyleOptions
@@ -41,6 +44,8 @@ import com.google.maps.android.compose.*
  * Ported from ios/.../Views/ContentView.swift, including the rule that the transport is hidden
  * entirely when no walk is loaded — a visible control that cannot act reads as a broken one.
  */
+private const val MAP_TAG = "ChromicMap"
+
 @Composable
 fun MapScreen(
     app: AppState,
@@ -66,6 +71,7 @@ fun MapScreen(
     val showIntro by app.showIntroCard.collectAsState()
     val showFarAway by app.showFarAwayCard.collectAsState()
     val placement by app.placementVersion.collectAsState()
+    val panTo by app.panRequest.collectAsState()
     val appearance by app.appearance.collectAsState()
     val here by app.location.location.collectAsState()
     val auth by app.location.authorization.collectAsState()
@@ -87,6 +93,24 @@ fun MapScreen(
     LaunchedEffect(exp?.id, placement, mapCenter.lat, mapCenter.lng) {
         cameraPositionState.position =
             CameraPosition.fromLatLngZoom(LatLng(mapCenter.lat, mapCenter.lng), zoom)
+        Log.i(MAP_TAG, "walk=${exp?.id} shapes=${exp?.map?.shapes?.size} center=$mapCenter zoom=$zoom")
+    }
+    // Declared after the effect above, so on a first composition (returning from Settings) the
+    // pan lands on top of the walk's framing rather than under it. Consumed only once the
+    // animation finishes: one cut short by leaving the map runs again next time it is shown.
+    LaunchedEffect(panTo) {
+        val p = panTo ?: return@LaunchedEffect
+        cameraPositionState.animate(CameraUpdateFactory.newLatLng(LatLng(p.target.lat, p.target.lng)))
+        app.consumePan(p)
+    }
+    // A blank map is almost always the key: the Maps SDK draws nothing (and logs "Authorization
+    // failure") when the key isn't restricted to this package + signing SHA-1. Log what we carry.
+    LaunchedEffect(Unit) {
+        val key = runCatching {
+            context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+                .metaData?.getString("com.google.android.geo.API_KEY")
+        }.getOrNull()
+        Log.i(MAP_TAG, "package=${context.packageName} key=${key?.take(10)}…(${key?.length ?: 0} chars)")
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -109,6 +133,9 @@ fun MapScreen(
                 myLocationButtonEnabled = false,
                 tiltGesturesEnabled = false,
             ),
+            // Fires once tiles have rendered. Never seeing it, with "Authorization failure" from the
+            // SDK above it, means the key is rejecting this build.
+            onMapLoaded = { Log.i(MAP_TAG, "map loaded: tiles rendered") },
         ) {
             if (exp != null) {
                 SoundShapeOverlays(

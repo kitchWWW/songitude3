@@ -131,7 +131,8 @@ fun SettingsScreen(app: AppState, onClose: () -> Unit) {
                 if (current != null) {
                     ListItem(
                         headlineContent = { Text("Re-center map over me") },
-                        modifier = Modifier.clickable { app.recenterOnMe() },
+                        // Closes Settings too: the point is to see the map land on you.
+                        modifier = Modifier.clickable { app.recenterOnMe(); onClose() },
                     )
                     ListItem(
                         headlineContent = { Text("Clear re-center") },

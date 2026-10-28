@@ -33,6 +33,7 @@ import com.brianellissound.songitude.model.CoordinateOffset
 import com.brianellissound.songitude.model.DialogueColors
 import com.brianellissound.songitude.location.SongitudeLocationManager
 import com.brianellissound.songitude.model.LatLngD
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapStyleOptions
@@ -68,6 +69,7 @@ fun MapScreen(
     val showIntro by app.showIntroCard.collectAsState()
     val showFarAway by app.showFarAwayCard.collectAsState()
     val placement by app.placementVersion.collectAsState()
+    val panTo by app.panRequest.collectAsState()
     val appearance by app.appearance.collectAsState()
     val here by app.location.location.collectAsState()
     val auth by app.location.authorization.collectAsState()
@@ -89,6 +91,14 @@ fun MapScreen(
     LaunchedEffect(exp?.id, placement, mapCenter.lat, mapCenter.lng) {
         cameraPositionState.position =
             CameraPosition.fromLatLngZoom(LatLng(mapCenter.lat, mapCenter.lng), zoom)
+    }
+    // Declared after the effect above, so on a first composition (returning from Settings) the
+    // pan lands on top of the walk's framing rather than under it. Consumed only once the
+    // animation finishes: one cut short by leaving the map runs again next time it is shown.
+    LaunchedEffect(panTo) {
+        val p = panTo ?: return@LaunchedEffect
+        cameraPositionState.animate(CameraUpdateFactory.newLatLng(LatLng(p.target.lat, p.target.lng)))
+        app.consumePan(p)
     }
 
     Box(Modifier.fillMaxSize()) {

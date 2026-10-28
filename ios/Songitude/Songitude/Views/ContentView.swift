@@ -174,7 +174,8 @@ struct ContentView: View {
                            // but different coordinates, and the map keys its rebuild on this.
                            experienceID: "\(exp.id)#\(app.placementVersion)",
                            fuzzy: exp.map.isFuzzy,
-                           dark: colorScheme == .dark)
+                           dark: colorScheme == .dark,
+                           panTo: app.panRequest)
         } else {
             // Nothing chosen yet: show a real map centred on the listener rather than a black slab.
             // The id carries the coordinate so the map re-centres once the first fix lands.
