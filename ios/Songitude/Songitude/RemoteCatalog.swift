@@ -113,6 +113,147 @@ final class RemoteCatalog: ObservableObject {
     }
 }
 
+// MARK: - Search
+
+/// The walk list's search box, by words. Ported rule for rule to Android's `WalkSearch`
+/// (data/WalkSearch.kt): the same query has to find the same walks on either phone.
+enum WalkSearch {
+    /// Case- and accent-insensitive, so "cafe" finds "Café".
+    static func fold(_ s: String) -> String {
+        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+
+    /// Every word of the query has to begin a word somewhere in the walk: its name, creator, artist
+    /// name or description. A walk whose name holds every word comes first, then one found through
+    /// its artist, then through its description, each group in the list's own nearest-first order.
+    ///
+    /// In a description a word of one or two letters has to be the whole word. Names are typed
+    /// ahead ("la" → Lament), but prose starts a word with almost any two letters: "LA" found
+    /// three walks through "landscape" and "late". "DC" and "NYC" still find the walks that say so.
+    static func textMatches(_ query: String, in walks: [RemoteWalk],
+                            artistName: (RemoteWalk) -> String?) -> [RemoteWalk] {
+        let words = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return [] }
+        var ranked: [(rank: Int, order: Int, walk: RemoteWalk)] = []
+        for (i, w) in walks.enumerated() {
+            let name = fold(w.name)
+            let people = fold(w.creatorText + "\n" + (artistName(w) ?? ""))
+            let about = fold(w.about ?? "")
+            func inName(_ q: String) -> Bool { find(q, in: name) }
+            func inPeople(_ q: String) -> Bool { inName(q) || find(q, in: people) }
+            func anywhere(_ q: String) -> Bool { inPeople(q) || find(q, in: about, whole: q.count < 3) }
+            if words.allSatisfy(inName) { ranked.append((0, i, w)) }
+            else if words.allSatisfy(inPeople) { ranked.append((1, i, w)) }
+            else if words.allSatisfy(anywhere) { ranked.append((2, i, w)) }
+        }
+        return ranked.sorted { ($0.rank, $0.order) < ($1.rank, $1.order) }.map(\.walk)
+    }
+
+    /// Whether `word` starts a word in `hay` — or, with `whole`, is one. Anywhere-in-a-word made
+    /// two letters useless: "la" found six of nine walks through "place" and "play".
+    private static func find(_ word: String, in hay: String, whole: Bool = false) -> Bool {
+        func isWordChar(_ c: Character) -> Bool { c.isLetter || c.isNumber }
+        var from = hay.startIndex
+        while let r = hay.range(of: word, range: from..<hay.endIndex) {
+            let startsWord = r.lowerBound == hay.startIndex || !isWordChar(hay[hay.index(before: r.lowerBound)])
+            let endsWord = r.upperBound == hay.endIndex || !isWordChar(hay[r.upperBound])
+            if startsWord && (!whole || endsWord) { return true }
+            from = hay.index(after: r.lowerBound)
+        }
+        return false
+    }
+}
+
+/// A place the search text named, as the system geocoder understood it.
+struct SearchPlace {
+    /// How the place is matched against walks. A city has a centre and a size, so walks are found
+    /// by distance. A state or a country has neither: Apple puts "Texas" at Austin and "California"
+    /// at Sacramento, and "DC" comes back with no city at all, so no radius would be right for all
+    /// three. Those are matched by asking which state and country each walk is in instead.
+    enum Scope { case local, region, country }
+
+    let label: String
+    let scope: Scope
+    let coordinate: CLLocationCoordinate2D
+    let region: String?    // administrative area, as this geocoder spells it ("TX")
+    let country: String?   // ISO code
+
+    /// The search section's heading: "Near New York", "In Texas".
+    var heading: String { (scope == .local ? "Near " : "In ") + label }
+}
+
+/// The walk list's search box, by place: "NYC", "Brooklyn", "Texas", a zip code. Ported rule for
+/// rule to Android's `PlaceSearch`; Apple's geocoder and Google's may still place a name a little
+/// differently (see android/PARITY.md).
+///
+/// Only the typed text goes to the geocoder — never the listener's location, which stays on the
+/// phone as the privacy policy promises. Reverse lookups send a walk's published centre, which is
+/// public already.
+@MainActor
+enum PlaceSearch {
+    /// How far from a city-sized place a walk can be and still be "near" it. Apple sizes New York
+    /// at about 34 km across its centre, so this takes in all five boroughs.
+    static let localRadius: CLLocationDistance = 40_000
+
+    /// Each walk's state and country, looked up once per launch and only when a search names a
+    /// state or a country. Keyed by id and centre, so a walk republished somewhere else is redone.
+    private static var walkAreas: [String: (region: String?, country: String?)] = [:]
+
+    /// The place the text names, or nil when it names none or only a street. Words that are walk
+    /// names often resolve to a street somewhere ("shimmers" is Stammers Ln, NY), and a walk shown
+    /// as "near" a stranger's lane would be nonsense, so street-level answers are dropped.
+    static func lookUp(_ query: String) async -> SearchPlace? {
+        guard let p = try? await CLGeocoder().geocodeAddressString(query).first,
+              let loc = p.location, isBlank(p.thoroughfare) else { return nil }
+        let scope: SearchPlace.Scope
+        if !isBlank(p.locality) || !isBlank(p.subLocality) || !isBlank(p.postalCode) { scope = .local }
+        else if !isBlank(p.administrativeArea) { scope = .region }
+        else if !isBlank(p.isoCountryCode) { scope = .country }
+        else { return nil }
+        let label = [p.name, p.locality, p.administrativeArea, p.country]
+            .compactMap { $0 }.first { !$0.isEmpty } ?? query
+        return SearchPlace(label: label, scope: scope, coordinate: loc.coordinate,
+                           region: p.administrativeArea, country: p.isoCountryCode)
+    }
+
+    /// The walks at `place`: nearest-first around a city, in list order across a state or country.
+    static func walks(at place: SearchPlace, in walks: [RemoteWalk]) async -> [RemoteWalk] {
+        switch place.scope {
+        case .local:
+            let there = CLLocation(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)
+            return walks.compactMap { w -> (RemoteWalk, CLLocationDistance)? in
+                guard let c = w.centerCoord else { return nil }
+                let d = there.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
+                return d <= localRadius ? (w, d) : nil
+            }
+            .sorted { $0.1 < $1.1 }.map(\.0)
+        case .region, .country:
+            var found: [RemoteWalk] = []
+            for w in walks {
+                guard let area = await area(of: w), !Task.isCancelled else { continue }
+                let sameCountry = area.country != nil && area.country == place.country
+                let match = place.scope == .country ? sameCountry : sameCountry && area.region == place.region
+                if match { found.append(w) }
+            }
+            return found
+        }
+    }
+
+    private static func area(of w: RemoteWalk) async -> (region: String?, country: String?)? {
+        guard let c = w.centerCoord else { return nil }
+        let key = "\(w.id)@\(c.latitude),\(c.longitude)"
+        if let known = walkAreas[key] { return known }
+        guard let p = try? await CLGeocoder()
+            .reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude)).first
+        else { return nil }
+        let area = (region: p.administrativeArea, country: p.isoCountryCode)
+        walkAreas[key] = area
+        return area
+    }
+
+    private static func isBlank(_ s: String?) -> Bool { s?.isEmpty ?? true }
+}
+
 /// Downloads a published walk's files into a local cache directory and returns a local Experience
 /// (identical in shape to a bundled one, so the audio engine needs no changes).
 enum WalkDownloader {
