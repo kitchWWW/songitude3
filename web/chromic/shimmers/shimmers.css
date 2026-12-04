@@ -53,9 +53,6 @@ a{color:inherit}
 .big.apple,.big.apple.match{background:linear-gradient(135deg,#FF5C8A,#FF9A5A);color:#fff}
 .big.play,.big.play.match{background:linear-gradient(135deg,#7B5CFA,#3FA7FF);color:#fff}
 .big.apple,.big.play{align-items:center}
-.big.soon{cursor:default;opacity:.75}
-.big.soon:active{transform:none}
-.big.soon small{font-weight:600;opacity:1}
 
 /* The download button on each phone's page: a store listing row in that platform's own idiom
    (icon, name, subtitle, a blue Get/Install pill) so it reads as "this is the app", not as
@@ -97,9 +94,11 @@ h2{margin:0 0 14px;font-size:22px;color:var(--ink);text-align:center}
 
 .alt{display:block;text-align:center;margin:18px 0 0;font-size:15px;color:var(--ink);font-weight:600}
 
-.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;
-  font-size:16px;color:var(--ink);text-decoration:none;font-weight:600}
-.back:hover,.back:focus-visible{text-decoration:underline}
+/* The way across to the other phone's page. Phrased as a question and kept to the right, so it
+   can't be read as this page's own title. */
+.switch{display:flex;align-items:center;width:fit-content;margin-left:auto;min-height:44px;padding:0 4px;
+  font-size:15px;color:var(--ink);text-decoration:none;font-weight:600}
+.switch:hover,.switch:focus-visible{text-decoration:underline}
 
 footer{padding:28px 0 40px;font-size:14px;color:var(--muted);text-align:center}
 footer a{text-decoration:none}
